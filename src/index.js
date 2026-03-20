@@ -1,15 +1,35 @@
-/**
- * Welcome to Cloudflare Workers! This is your first worker.
- *
- * - Run `npm run dev` in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your worker in action
- * - Run `npm run deploy` to publish your worker
- *
- * Learn more at https://developers.cloudflare.com/workers/
- */
+import { Client } from "@neondatabase/serverless";
 
 export default {
-	async fetch(request, env, ctx) {
-		return new Response('Hello World!');
-	},
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/health") {
+      return Response.json({ ok: true, service: "roofit-catalog-api" });
+    }
+
+    const client = new Client(env.DATABASE_URL);
+
+    try {
+      await client.connect();
+      const { rows } = await client.query(
+        "select now() as server_time, current_database() as db"
+      );
+
+      return Response.json({
+        ok: true,
+        db: rows[0],
+      });
+    } catch (err) {
+      return Response.json(
+        {
+          ok: false,
+          error: err.message,
+        },
+        { status: 500 }
+      );
+    } finally {
+      await client.end();
+    }
+  },
 };
